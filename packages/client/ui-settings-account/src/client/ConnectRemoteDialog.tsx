@@ -1,6 +1,6 @@
 /** Remote Harness connection form: one pasted URL and the shell-owned switch behind it. */
-import { useState, type FormEvent } from 'react'
-import { Button, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useState, type SyntheticEvent } from 'react'
+import { Button, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AccountKey } from './locales.ts'
 import type { DesktopRemoteConnectionResult, DesktopRemoteFailure } from '../types.ts'
 import css from './ConnectRemoteDialog.module.css'
@@ -34,7 +34,7 @@ export function ConnectRemoteDialog({ connectRemote, close, t }: {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<DesktopRemoteFailure>()
   const dismiss = (): void => { if (!busy) close() }
-  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+  const submit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     if (busy) return
     setBusy(true)

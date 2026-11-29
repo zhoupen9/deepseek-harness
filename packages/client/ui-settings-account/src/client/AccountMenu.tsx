@@ -4,9 +4,9 @@ import {
   Toast, Menu, IconCloseOutlineMedium, IconDownloadOutlineMedium, IconEllipsisOutlineMedium, IconGlobeOutlineMedium,
   IconInfoOutlineMedium, IconPaperPlaneOutlineRegular, IconPlayOutlineMedium, IconRefreshOutlineMedium,
   IconSettingsOutlineRegular, IconUserOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountSectionInjected } from './AccountSection.tsx'
 import { SignOutDialog } from './SignOutDialog.tsx'
 import { SignInDialog } from './SignInDialog.tsx'

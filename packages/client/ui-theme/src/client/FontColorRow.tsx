@@ -8,7 +8,7 @@
  * (reset = no override, never a stored hex). The displayed value follows the
  * persisted setting, never the click echo.
  */
-import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ThemeKey } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { createFontColorRowStore } from './settings-store.ts'

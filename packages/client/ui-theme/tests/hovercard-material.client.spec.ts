@@ -12,7 +12,7 @@ import { parseRules } from './stylesheet-scan.ts'
 const PLATFORM_CSS = readFileSync(
   fileURLToPath(new URL('../src/styles/design-platform.css', import.meta.url)), 'utf8')
 const HOVERCARD_CSS = readFileSync(
-  fileURLToPath(new URL('../../ui-primitives/src/HoverCard.module.css', import.meta.url)), 'utf8')
+  fileURLToPath(new URL('../../ui-primitives/src/client/HoverCard.module.css', import.meta.url)), 'utf8')
 
 /** Last declaration per property for one selector, in the order the browser applies them. */
 function paletteTokens(selector: string): Map<string, string> {

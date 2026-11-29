@@ -5,7 +5,9 @@
  * mark.
  * @module @deepseek-ai/dsh-client-web/src/boot-page
  */
-import { BRAND_NAME_MARKUP, FISH_LOGO_MARKUP } from '@deepseek-ai/dsh-client-ui-primitives'
+// The boot page paints before the module table exists, so it reads the serialized artwork from the package's
+// source module rather than from the dynamic Client bundle that cannot be imported statically.
+import { BRAND_NAME_MARKUP, FISH_LOGO_MARKUP } from '@deepseek-ai/dsh-client-ui-primitives/src/brand-artwork.ts'
 import type { LoaderEntryState } from './loader-status.ts'
 import css from './boot-page.module.css'
 

@@ -2,11 +2,11 @@
 /** FontColorRow behavior: copy, per-mode swatch values, color writes, and resets. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { bindSnapshotSelector, contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
+import { bindSnapshotSelector, contextMenuHook, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import { FontColorRow } from '../src/client/FontColorRow.tsx'
 import type { FontColorRowComponentProps } from '../src/client/FontColorRow.tsx'
 import { createFontColorRowStore } from '../src/client/settings-store.ts'
@@ -53,6 +53,7 @@ function mount(light = '', dark = '') {
   const setFontColorLight = vi.fn()
   const setFontColorDark = vi.fn()
   const props: FontColorRowComponentProps = {
+    ...responsiveHooks(), ...themeHooks(),
     useResource,
     useContextMenu: contextMenuHook(),
     usePanelInfo,

@@ -6,7 +6,7 @@ import {
   BRAND_NAME_BADGE, BRAND_NAME_GLYPH_FILL, BRAND_NAME_GLYPH_PATHS, BRAND_NAME_LETTER_PATHS,
   BRAND_NAME_MARKUP, BRAND_NAME_VIEWBOX, BrandWordmark, FishLogo, FISH_LOGO_MARKUP, FISH_LOGO_PATH,
   FISH_LOGO_VIEWBOX,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 /** Parse one serialized mark into its svg element. */
 function parse(markup: string): SVGElement {

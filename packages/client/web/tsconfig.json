@@ -12,6 +12,9 @@
       "path": "../store"
     },
     {
+      "path": "../ui-primitives"
+    },
+    {
       "path": "../../../vendor/cordis"
     },
     {
@@ -21,15 +24,6 @@
       "path": "../modules"
     },
     { "path": "../../util/package-manifest" },
-    {
-      "path": "../ui-slots"
-    },
-    {
-      "path": "../ui-primitives"
-    },
-    {
-      "path": "../ui-dockkit"
-    },
     {
       "path": "../ui-renderer"
     },
