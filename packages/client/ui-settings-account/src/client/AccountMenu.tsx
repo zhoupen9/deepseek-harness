@@ -1,5 +1,5 @@
 /** Sidebar account launcher, its shell-owned application commands, and the locally authoritative sign-out action. */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Toast, Menu, IconCloseOutlineMedium, IconDownloadOutlineMedium, IconEllipsisOutlineMedium, IconGlobeOutlineMedium,
   IconInfoOutlineMedium, IconPaperPlaneOutlineRegular, IconPlayOutlineMedium, IconRefreshOutlineMedium,
@@ -64,23 +64,26 @@ export function AccountMenu({
   const trigger = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [signOutImpact, setSignOutImpact] = useState<boolean | 'unknown'>()
-  const requestSignOut = async () => {
+  const requestSignOut = useCallback(async (): Promise<void> => {
     setBusy(true)
     try { setSignOutImpact(await hasRunningAccountTasks()); setOpen(false) }
     catch (_error) { setSignOutImpact('unknown'); setOpen(false) }
     finally { setBusy(false) }
-  }
+  }, [hasRunningAccountTasks])
   // The plugin's start publishes `loginFailed` before it rejects, so the dialog owns the report.
-  const beginSignIn = (): void => { setOpen(false); void start().catch(() => undefined) }
+  const beginSignIn = useCallback((): void => { setOpen(false); void start().catch(() => undefined) }, [start])
   // The shell's application menu, without the macOS-only window visibility
   // commands. Each registered row carries the command its id resolves to.
-  const applicationItems: MenuEntry[] = []
-  const applicationCommands = new Map<string, () => Promise<void>>()
-  if (application !== undefined) {
+  // Rows and commands build together so a row never loses its command, and both
+  // stay referentially stable while the shell command set does not change.
+  const { applicationItems, applicationCommands } = useMemo(() => {
+    const items: MenuEntry[] = []
+    const commands = new Map<string, () => Promise<void>>()
+    if (application === undefined) return { applicationItems: items, applicationCommands: commands }
     // The build revision rides the About row as a second line, so the row is
     // the one place a user can read which build they are running.
     const revision = buildRevision()
-    applicationItems.push(
+    items.push(
       {
         id: 'about',
         label: revision === undefined ? t('about') : (
@@ -93,21 +96,22 @@ export function AccountMenu({
       },
       { id: 'updates', label: t('checkUpdates'), icon: <IconDownloadOutlineMedium size={16} /> },
     )
-    applicationCommands.set('about', application.about)
-    applicationCommands.set('updates', application.openUpdates)
+    commands.set('about', application.about)
+    commands.set('updates', application.openUpdates)
     if (application.connectRemote !== undefined) {
-      applicationItems.push({ id: 'remote', label: t('connectRemoteHarness'), icon: <IconGlobeOutlineMedium size={16} /> })
+      items.push({ id: 'remote', label: t('connectRemoteHarness'), icon: <IconGlobeOutlineMedium size={16} /> })
     }
     if (application.development) {
-      applicationItems.push(
+      items.push(
         { id: 'reload', label: t('reloadPage'), icon: <IconRefreshOutlineMedium size={16} /> },
         { id: 'restart', label: t('restartApplication'), icon: <IconPlayOutlineMedium size={16} /> },
       )
-      applicationCommands.set('reload', application.reload)
-      applicationCommands.set('restart', application.restart)
+      commands.set('reload', application.reload)
+      commands.set('restart', application.restart)
     }
-    applicationCommands.set('quit', application.quit)
-  }
+    commands.set('quit', application.quit)
+    return { applicationItems: items, applicationCommands: commands }
+  }, [application, t])
   const items: MenuEntry[] = [
     ...applicationItems,
     ...applicationItems.length === 0 ? [] : [{ type: 'separator' as const, id: 'account' }],
@@ -121,9 +125,32 @@ export function AccountMenu({
       { id: 'quit', label: t('quitApplication'), icon: <IconCloseOutlineMedium size={16} /> },
     ],
   ]
+  const dismissSignInNotice = useCallback((): void => { setSignInNotice(0) }, [])
+  const dismissExpiryNotice = useCallback((): void => { setExpiryNotice(false) }, [])
+  const closeSignIn = useCallback((): void => { showLogin(false) }, [showLogin])
+  const signInWithApiKey = useCallback((): void => { showLogin(false); openOnboarding('deepseek-official') }, [openOnboarding, showLogin])
+  const closeSignOut = useCallback((): void => { setSignOutImpact(undefined) }, [])
+  const closeMenu = useCallback((): void => { setOpen(false) }, [])
+  const closeConnectRemote = useCallback((): void => { setConnectRemoteOpen(false) }, [])
+  const selectMenuItem = useCallback((id: string): void => {
+    if (id === 'settings') { setOpen(false); trigger.current?.focus(); openSettings() }
+    else if (id === 'contact') { setOpen(false); contactUs() }
+    else if (id === 'signin') beginSignIn()
+    else if (id === 'signout') void requestSignOut()
+    else if (id === 'remote') { setOpen(false); setConnectRemoteOpen(true) }
+    else {
+      setOpen(false)
+      const command = applicationCommands.get(id)
+      /* v8 ignore next -- the Menu reports only rendered rows, and every application row registers its command above. */
+      if (command === undefined) return
+      // The native application menu has no failure surface for these shell
+      // commands either, so a rejection reports to the console.
+      void command().catch((error: unknown) => { console.error(error) })
+    }
+  }, [applicationCommands, beginSignIn, contactUs, openSettings, requestSignOut])
   return <div className={css.root} data-inset={signedIn && wide}>
-    {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={() => { setSignInNotice(0) }} />}
-    {expiryNotice && <Toast text={t('sessionExpired')} onDone={() => { setExpiryNotice(false) }} />}
+    {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={dismissSignInNotice} />}
+    {expiryNotice && <Toast text={t('sessionExpired')} onDone={dismissExpiryNotice} />}
     <Menu open={open} side="top" portal autoFocus className={css.anchor} listClassName={signedIn ? undefined : css.signedOutMenu}
       anchor={<button ref={trigger} type="button" className={css.trigger} data-collapsed={!wide} data-signed-out={!signedIn} aria-label={t('menu')}
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(value => !value) }}>
@@ -135,29 +162,14 @@ export function AccountMenu({
         {wide && <span className={css.label}>{signedIn ? label : t('more')}</span>}
       </button>}
       items={items}
-      onClose={() => { setOpen(false) }}
-      onSelect={(id) => {
-        if (id === 'settings') { setOpen(false); trigger.current?.focus(); openSettings() }
-        else if (id === 'contact') { setOpen(false); contactUs() }
-        else if (id === 'signin') beginSignIn()
-        else if (id === 'signout') void requestSignOut()
-        else if (id === 'remote') { setOpen(false); setConnectRemoteOpen(true) }
-        else {
-          setOpen(false)
-          const command = applicationCommands.get(id)
-          /* v8 ignore next -- the Menu reports only rendered rows, and every application row registers its command above. */
-          if (command === undefined) return
-          // The native application menu has no failure surface for these shell
-          // commands either, so a rejection reports to the console.
-          void command().catch((error: unknown) => { console.error(error) })
-        }
-      }} />
+      onClose={closeMenu}
+      onSelect={selectMenuItem} />
     {account.loginVisible && !account.onboarding && <SignInDialog account={account} colorScheme={colorScheme}
       start={start} cancel={cancel} t={t}
-      close={() => { showLogin(false) }} useApiKey={() => { showLogin(false); openOnboarding('deepseek-official') }} />}
+      close={closeSignIn} useApiKey={signInWithApiKey} />}
     {signedIn && signOutImpact !== undefined && <SignOutDialog running={signOutImpact} signOut={signOut}
-      close={() => { setSignOutImpact(undefined) }} t={t} />}
+      close={closeSignOut} t={t} />}
     {connectRemoteOpen && application?.connectRemote !== undefined && <ConnectRemoteDialog
-      connectRemote={application.connectRemote} close={() => { setConnectRemoteOpen(false) }} t={t} />}
+      connectRemote={application.connectRemote} close={closeConnectRemote} t={t} />}
   </div>
 }
