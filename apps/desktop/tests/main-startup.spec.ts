@@ -585,6 +585,18 @@ afterEach(async () => {
 })
 
 describe('desktop main startup', () => {
+  it('starts the packaged Linux Host from the resource directory that holds the payload', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'linux' })
+    harness.app.isPackaged = true
+    await readyForUpdate()
+    // A distribution Electron names its own resources directory, so the payload path derives from
+    // the application archive beside it; the payload declares no Node here, so Electron's runs it.
+    expect(harness.hosts[0]).toMatchObject({
+      node: process.execPath,
+      runtime: join('desktop-test-app', 'resources', 'dsh'),
+    })
+  })
+
   it.each([true, false])('selects the package manager before Host startup (packaged=%s)', async (packaged) => {
     harness.app.isPackaged = packaged
     await readyForUpdate()

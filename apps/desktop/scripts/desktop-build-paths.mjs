@@ -68,18 +68,6 @@ export function desktopTargetBuildPaths(target, environment = process.env) {
 }
 
 /**
- * Resolve the Electron executable inside one target's downloaded distribution.
- * @param {'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64'} target - Supported Desktop target name.
- * @returns {string} Absolute path to the Electron executable.
- */
-export function desktopElectronExecutable(target) {
-  const root = desktopTargetBuildPaths(target).electron
-  if (target === 'win-x64') return join(root, 'electron.exe')
-  if (target.startsWith('linux-')) return join(root, 'electron')
-  return join(root, 'Electron.app', 'Contents', 'MacOS', 'Electron')
-}
-
-/**
  * Return the platform and architecture of the payload one release target prepares.
  * Windows is prepared as x64 only, so this differs from the build host on an arm64 Windows machine.
  * @param {'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64'} target - Supported Desktop target name.
@@ -88,12 +76,43 @@ export function desktopElectronExecutable(target) {
 export function desktopTargetPlatform(target) {
   assertSupportedTarget(target)
   const targets = /** @type {const} */ ({
+    'linux-x64': { platform: 'linux', arch: 'x64' },
     'mac-arm64': { platform: 'darwin', arch: 'arm64' },
     'mac-x64': { platform: 'darwin', arch: 'x64' },
     'win-x64': { platform: 'win32', arch: 'x64' },
-    'linux-x64': { platform: 'linux', arch: 'x64' },
   })
   return targets[target]
+}
+
+/**
+ * Locate Electron in the extracted distribution used by preparation and runtime smoke tests.
+ * @param {string} directory Extracted Electron directory.
+ * @param {'darwin' | 'linux' | 'win32'} platform Target operating system.
+ * @returns {string} Electron executable path.
+ */
+export function preparedElectronExecutable(directory, platform) {
+  return join(directory, {
+    darwin: 'Electron.app/Contents/MacOS/Electron',
+    linux: 'electron',
+    win32: 'electron.exe',
+  }[platform])
+}
+
+/**
+ * Locate the executable and resources installed by electron-builder's directory target.
+ * @param {string} artifacts Target artifact output directory.
+ * @param {import('./desktop-build-paths.mjs').DesktopBuildTarget} target Desktop build target.
+ * @returns {{ executable: string, resources: string }} Paths used to smoke the assembled application.
+ */
+export function unpackedDesktopPaths(artifacts, target) {
+  assertSupportedTarget(target)
+  if (target === 'win-x64' || target === 'linux-x64') {
+    const windows = target === 'win-x64'
+    const root = join(artifacts, windows ? 'win-unpacked' : 'linux-unpacked')
+    return { executable: join(root, windows ? 'DeepSeek Harness.exe' : 'deepseek-harness'), resources: join(root, 'resources') }
+  }
+  const root = join(artifacts, target === 'mac-arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app', 'Contents')
+  return { executable: join(root, 'MacOS', 'DeepSeek Harness'), resources: join(root, 'Resources') }
 }
 
 /**

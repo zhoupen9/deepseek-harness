@@ -248,7 +248,7 @@ The welcome window follows system appearance with the design’s Platform light/
 
 ## Package
 
-Desktop packaging targets macOS (`mac-arm64`, `mac-x64`), Windows (`win-x64`), and Linux (`linux-x64`). The Linux target ships unsigned through electron-builder's AppImage, declares no Desktop policy and no updater feed, and reads its local release settings from the Git-ignored `apps/desktop/.env.linux`, copied from `.env.linux.example`.
+Desktop packaging targets macOS (`mac-arm64`, `mac-x64`), Windows (`win-x64`), and Linux (`linux-x64`). The Linux target ships unsigned through electron-builder's AppImage from a machine preset and reads a local build's release settings from the Git-ignored `apps/desktop/.env.linux`, copied from `.env.linux.example`. An AppImage release declares the test nightly Desktop policy and updater feed; an unpacked directory build (`--dir`), which a distribution installs, declares neither because that package manager owns installation and updates.
 
 ### Distribution Electron
 

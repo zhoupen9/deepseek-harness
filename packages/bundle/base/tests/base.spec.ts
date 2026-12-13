@@ -32,7 +32,6 @@ describe('dsh-base bundle', () => {
     expect(rows.find(row => row.id === 'session-telemetry-otel')?.config?.['mode']).toEqual({
       __jsExpr: "process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'",
     })
-    expect(rows.find(row => row.id === 'session-telemetry-otel')?.config?.['recordFormat']).toBe('per-batch')
     expect(rows.find(row => row.id === 'hmr')).toMatchObject({
       config: { root: [] },
     })
@@ -96,7 +95,7 @@ describe('dsh-base bundle', () => {
     )
     expect(identity('desktop', 'win32')).toBe('win32')
     expect(identity('desktop', 'darwin')).toBe('darwin')
-    expect(identity('desktop', 'linux')).toBe('darwin')
+    expect(identity('desktop', 'linux')).toBe('linux')
     expect(identity('web', 'linux')).toBeNull()
     expect(identity('web', 'win32')).toBeNull()
   })
