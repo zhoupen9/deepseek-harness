@@ -14,7 +14,7 @@ The shell creates the main window hidden and first shows it from `enterWorkspace
 
 `bootPagePresented` records that the boot page is the current surface, so activation through the tray, a second launch, or `dsh://open` focuses the presented window instead of ignoring it. The flag clears when the welcome window or workspace replaces the page. `openInitialWindow` still chooses that surface only after Host readiness and the credential and locale read: the welcome window opens and hides the main window, while the workspace path reveals the document that already shows the loading page.
 
-A failed initial document load does not present the window; the native recovery dialog remains the only visible surface. A later startup failure leaves the presented loading page behind that dialog. The [welcome window note](2026-09-08-desktop-welcome-window-material.md) supplies the onboarding decision this presentation wraps.
+A failed initial document load does not present the window; the native recovery dialog remains the only visible surface. A later startup failure leaves the presented loading page behind that dialog. The [welcome window note](../../archived/architecture/2026-09-08-desktop-welcome-window-material.md) supplies the onboarding decision this presentation wraps.
 
 ## Alternatives considered
 
@@ -24,7 +24,7 @@ A failed initial document load does not present the window; the native recovery 
 
 **Wait for the welcome decision before presenting anything.** The decision needs Host credentials and locale, so it inherits the whole delay it is meant to hide.
 
-**Decide onboarding from a local completion marker.** The [welcome window note](2026-09-08-desktop-welcome-window-material.md) records why a completion flag cannot replace the cold-start credential check; a local marker would also diverge from account state changed by sign-out or another client.
+**Decide onboarding from a local completion marker.** The [welcome window note](../../archived/architecture/2026-09-08-desktop-welcome-window-material.md) records why a completion flag cannot replace the cold-start credential check; a local marker would also diverge from account state changed by sign-out or another client.
 
 ## Consequences
 
