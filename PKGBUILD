@@ -16,7 +16,7 @@
 pkgbase=deepseek-harnezz
 pkgname=('deepseek-harnezz' 'deepseek-harnezz-desktop')
 pkgver=0.4.0_alpha.1
-pkgrel=1
+pkgrel=2
 arch=('x86_64' 'aarch64')
 url="https://github.com/deepseek-ai/deepseek-harness"
 license=('MIT')

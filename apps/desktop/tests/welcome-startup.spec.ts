@@ -32,8 +32,6 @@ const state = vi.hoisted(() => ({
   openDevTools: vi.fn(),
   closeWelcome: vi.fn(),
   welcomeClose: vi.fn(),
-  workspaceClose: vi.fn(),
-  welcomeContents: { mainFrame: {}, send: vi.fn() },
   minimizeWelcome: vi.fn(),
   welcomeLocale: undefined as DesktopLocale | undefined,
   preference: 'zh',
@@ -81,10 +79,7 @@ vi.mock('electron', () => ({
       on: vi.fn(), once: vi.fn(), send: vi.fn(), openDevTools: state.openDevTools }
     static getAllWindows() { return [] }
     once(name: string, callback: () => void) { if (name === 'ready-to-show') this.ready = callback; return this }
-    on(name: string, callback: () => void) {
-      if (name === 'close') state.workspaceClose.mockImplementation(callback)
-      return this
-    }
+    on() { return this }
     isDestroyed() { return false }
     isMinimized() { return false }
     restore = vi.fn()
@@ -179,7 +174,7 @@ vi.mock('../src/welcome-window.ts', () => ({
     return { on: (name: string, callback: () => void) => {
       if (name === 'close') state.welcomeClose.mockImplementation(callback)
     }, once: vi.fn(), minimize: state.minimizeWelcome, close: state.closeWelcome, isDestroyed: () => false,
-    show: vi.fn(), focus: vi.fn(), webContents: state.welcomeContents }
+    show: vi.fn(), focus: vi.fn(), webContents: { send: vi.fn() } }
   },
 }))
 
@@ -275,29 +270,17 @@ it.each([['darwin', false], ['linux', false], ['win32', true]] as const)('starts
   state.showWorkspace.mockClear()
   state.focusWorkspace.mockClear()
   if (platform === 'linux') {
-    const sender = state.welcomeContents
-    const caption = state.listeners.get(DESKTOP_IPC.linuxCaption)!
-    caption({ sender, senderFrame: {} }, 'dismiss')
-    expect(state.minimizeWelcome).not.toHaveBeenCalled()
-    caption({ sender, senderFrame: sender.mainFrame }, 'dismiss')
-    expect(state.minimizeWelcome).toHaveBeenCalledOnce()
-    expect(state.quit).not.toHaveBeenCalled()
     const preventDefault = vi.fn()
     state.welcomeClose({ preventDefault })
     expect(preventDefault).toHaveBeenCalledOnce()
-    expect(state.quit).toHaveBeenCalledOnce()
-    state.quit.mockClear()
+    expect(state.minimizeWelcome).toHaveBeenCalledOnce()
+    expect(state.quit).not.toHaveBeenCalled()
   }
   await state.operations!.skip()
   if (platform === 'linux') {
     const preventDefault = vi.fn()
     state.welcomeClose({ preventDefault })
     expect(preventDefault).not.toHaveBeenCalled()
-    expect(state.quit).not.toHaveBeenCalled()
-    state.workspaceClose({ preventDefault })
-    expect(preventDefault).toHaveBeenCalledOnce()
-    expect(state.quit).toHaveBeenCalledOnce()
-    state.quit.mockClear()
   }
   expect(state.loadWorkspace).not.toHaveBeenCalled()
   expect(state.showWorkspace).toHaveBeenCalledOnce()

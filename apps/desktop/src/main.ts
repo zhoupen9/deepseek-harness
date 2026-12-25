@@ -375,7 +375,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     if (['http:', 'https:'].includes(new URL(url).protocol)) void shell.openExternal(url)
     return { action: 'deny' }
   })
-  if (process.platform === 'darwin' || process.platform === 'win32' || primary) {
+  if (process.platform === 'darwin' || process.platform === 'win32') {
     // Fullscreen hides native window controls; overlays drop their caption clearance.
     const sendFullscreen = (): void => {
       if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.windowFullscreen, window.isFullScreen())
@@ -385,14 +385,6 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     // Reloads and navigations re-register the preload listener; resend the
     // current state so a fullscreen reload does not fall back to windowed CSS.
     window.webContents.on('did-finish-load', sendFullscreen)
-  }
-  if (process.platform === 'linux' && primary) {
-    const sendMaximized = (): void => {
-      if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.linuxMaximized, window.isMaximized())
-    }
-    window.on('maximize', sendMaximized)
-    window.on('unmaximize', sendMaximized)
-    window.webContents.on('did-finish-load', sendMaximized)
   }
   if (process.platform === 'win32' && primary) {
     const updateBackground = (): void => {
@@ -965,8 +957,7 @@ async function main(): Promise<void> {
   installDesktopDirectoryPicker(() => mainWindow)
   installMicrophonePermissions(session.defaultSession, () => mainWindow?.webContents)
   const shortcuts = installDesktopShortcuts(() => mainWindow, app.getPath('userData'),
-    process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window),
-    process.platform === 'linux' ? (window) => { dismissLinuxWindow(window, () => false) } : undefined)
+    process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window))
   app.on('will-quit', () => { shortcuts.dispose() })
 
   // Packaged builds carry the Windows artwork as 'resources/icon.png' (electron-builder-config.mjs
@@ -1541,7 +1532,7 @@ async function main(): Promise<void> {
     }
   }
   const applicationItems = (): MenuItemConstructorOptions[] => [
-    process.platform === 'win32' || process.platform === 'linux'
+    process.platform === 'win32'
       ? { label: currentDesktopLocale().messages.aboutMenu,
         click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) } }
       : { label: currentDesktopLocale().messages.aboutMenu, role: 'about' },
@@ -1590,8 +1581,6 @@ async function main(): Promise<void> {
   const refreshApplicationMenu = (): void => {
     const items = (): MenuItemConstructorOptions[] => {
       if (process.platform === 'win32') return windowsDevToolsShortcuts
-      // The hidden Quit menu item registers Ctrl+Q for the custom Linux caption.
-      if (process.platform === 'linux') return [...hiddenDevToolsShortcuts, { ...quitMenuItem(), visible: false }]
       return [{
         label: darwin ? app.name : currentDesktopLocale().messages.application,
         submenu: [...applicationItems(), ...hiddenDevToolsShortcuts],
@@ -1640,12 +1629,12 @@ async function main(): Promise<void> {
     ...(process.platform === 'linux' ? { icon: nativeImage.createFromPath(applicationIconPath).resize({ width: 48, height: 48 }) } : {}),
   })
 
-  if (process.platform === 'win32' || process.platform === 'linux') {
+  if (process.platform === 'win32') {
     ipcMain.handle(DESKTOP_IPC.windowsMenu, (event, name: unknown, x: unknown, y: unknown) => {
       assertDesktopSender(event, ['app'])
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('desktop menu: rejected sender')
-      if ((name !== 'application' && name !== 'edit' && !(name === 'terminal' && process.platform === 'linux'))
+      if ((name !== 'application' && name !== 'edit')
         || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
         || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('desktop menu: invalid popup request')
       const window = mainWindow
@@ -1657,28 +1646,16 @@ async function main(): Promise<void> {
           shortcuts.sendEditingKey(keyCode, modifiers)
         },
       })
-      const { messages } = currentDesktopLocale()
-      let items: MenuItemConstructorOptions[]
-      if (name === 'application') items = applicationItems()
-      else if (name === 'terminal') {
-        // Synthetic editing keys can send control characters to the foreground process.
-        items = [
-          { role: 'copy', label: messages.copy },
-          { role: 'paste', label: messages.paste },
-          { label: messages.selectAll, click: () => { window.webContents.send(DESKTOP_IPC.terminalSelectAll) } },
-        ]
-      } else items = [
-        editItem(messages.undo, 'Z', ['control'], 'Ctrl+Z'),
-        editItem(messages.redo, 'Y', ['control'], 'Ctrl+Y'),
+      const items: MenuItemConstructorOptions[] = name === 'application' ? applicationItems() : [
+        editItem(currentDesktopLocale().messages.undo, 'Z', ['control'], 'Ctrl+Z'),
+        editItem(currentDesktopLocale().messages.redo, 'Y', ['control'], 'Ctrl+Y'),
         { type: 'separator' },
-        editItem(messages.cut, 'X', ['control'], 'Ctrl+X'),
-        process.platform === 'linux'
-          ? { role: 'copy', label: messages.copy, accelerator: 'Ctrl+C' }
-          : editItem(messages.copy, 'C', ['control'], 'Ctrl+C'),
-        editItem(messages.paste, 'V', ['control'], 'Ctrl+V'),
-        editItem(messages.delete, 'Delete', []),
+        editItem(currentDesktopLocale().messages.cut, 'X', ['control'], 'Ctrl+X'),
+        editItem(currentDesktopLocale().messages.copy, 'C', ['control'], 'Ctrl+C'),
+        editItem(currentDesktopLocale().messages.paste, 'V', ['control'], 'Ctrl+V'),
+        editItem(currentDesktopLocale().messages.delete, 'Delete', []),
         { type: 'separator' },
-        editItem(messages.selectAll, 'A', ['control'], 'Ctrl+A'),
+        editItem(currentDesktopLocale().messages.selectAll, 'A', ['control'], 'Ctrl+A'),
       ]
       const zoom = mainWindow.webContents.getZoomFactor()
       return new Promise<void>((resolve) => {
@@ -1687,7 +1664,7 @@ async function main(): Promise<void> {
     })
   }
   if (process.platform === 'win32') {
-    ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, color: unknown, symbolColor: unknown) => {
+    ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, _language: unknown, color: unknown, symbolColor: unknown) => {
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) return
       if (!event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
@@ -1737,21 +1714,8 @@ async function main(): Promise<void> {
       if (linuxCloseAllowed(businessClose)) return
       event.preventDefault()
       if (updateDialog.isOpen) { updateDialog.focus(); return }
-      app.quit()
+      dismissLinuxWindow(window, businessClose)
     })
-    const caption = (event: Electron.IpcMainEvent, action: unknown): void => {
-      if (linuxCloseAllowed(businessClose) || window.isDestroyed() || event.sender !== window.webContents
-        || event.senderFrame !== window.webContents.mainFrame) return
-      if (action === 'maximize' && window === mainWindow) {
-        if (window.isMaximized()) window.unmaximize()
-        else window.maximize()
-        return
-      }
-      if (action === 'minimize') { window.minimize(); return }
-      if (action === 'dismiss') dismissLinuxWindow(window, businessClose)
-    }
-    ipcMain.on(DESKTOP_IPC.linuxCaption, caption)
-    window.once('closed', () => { ipcMain.removeListener(DESKTOP_IPC.linuxCaption, caption) })
   }
   const createMainWindow = (): BrowserWindow => {
     const window = createWindow(appPreload, false, true)
@@ -1759,7 +1723,6 @@ async function main(): Promise<void> {
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
     window.on('focus', automaticCheck)
-    // Linux separates the caption button from compositor close requests.
     if (process.platform === 'linux') bindLinuxClose(window, () => false)
     else window.on('close', (event) => {
       if (quitting || shellInstallerOwnsQuit || sessionEnding) return
