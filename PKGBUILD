@@ -13,10 +13,14 @@
 # dev-only packages from node_modules/.pnpm (the runtime closure is rooted at
 # apps/cli), so the package ships production dependencies only.
 
+# Package names deliberately keep the "harnezz" spelling so these local packages
+# remain distinct from Arch/AUR packages named deepseek-harness*. The installed
+# commands, desktop entry, and icon use the canonical deepseek-harness names
+# that other packages and launch scripts resolve.
 pkgbase=deepseek-harnezz
 pkgname=('deepseek-harnezz' 'deepseek-harnezz-desktop')
 pkgver=0.4.0_alpha.1
-pkgrel=2
+pkgrel=3
 arch=('x86_64' 'aarch64')
 url="https://github.com/deepseek-ai/deepseek-harness"
 license=('MIT')
@@ -228,7 +232,7 @@ package_deepseek-harnezz() {
   install_tree "$pkgdir/usr/lib/deepseek-harnezz"
 
   install -d "$pkgdir/usr/bin"
-  ln -s /usr/lib/deepseek-harnezz/apps/cli/lib/bin.js "$pkgdir/usr/bin/deepseek-harnezz"
+  ln -s /usr/lib/deepseek-harnezz/apps/cli/lib/bin.js "$pkgdir/usr/bin/deepseek-harness"
   install -Dm644 "$srcdir/deepseek-harness/LICENSE" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
@@ -244,7 +248,7 @@ package_deepseek-harnezz-desktop() {
   install -d "$pkgdir/usr/lib/deepseek-harnezz-desktop/resources"
   cp -a "$srcdir/desktop-app/." "$pkgdir/usr/lib/deepseek-harnezz-desktop/resources/"
 
-  install -Dm755 /dev/stdin "$pkgdir/usr/bin/deepseek-harnezz-desktop" <<'EOF'
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/deepseek-harness-desktop" <<'EOF'
 #!/bin/sh
 # A distribution Electron reports an explicit application path as an unpackaged
 # run, and its own resources directory; the flag keeps the payload on its
@@ -253,16 +257,16 @@ export ELECTRON_FORCE_IS_PACKAGED=true
 exec /usr/bin/electron /usr/lib/deepseek-harnezz-desktop/resources/app.asar "$@"
 EOF
 
-  install -Dm644 "$srcdir/desktop-app/icon.png"     "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/deepseek-harnezz.png"
+  install -Dm644 "$srcdir/desktop-app/icon.png"     "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/deepseek-harness.png"
 
   # StartupWMClass keeps the payload's own identity: apps/desktop/package.json
   # desktopName is the X11 WM_CLASS and Wayland app_id Electron reports.
-  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/deepseek-harnezz-desktop.desktop" <<'EOF'
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/deepseek-harness-desktop.desktop" <<'EOF'
 [Desktop Entry]
 Name=DeepSeek Harness
 Comment=DeepSeek Harness desktop application
-Exec=deepseek-harnezz-desktop
-Icon=deepseek-harnezz
+Exec=deepseek-harness-desktop
+Icon=deepseek-harness
 Terminal=false
 Type=Application
 Categories=Development;Utility;
