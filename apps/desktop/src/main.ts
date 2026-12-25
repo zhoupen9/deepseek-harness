@@ -114,7 +114,7 @@ app.setAppLogsPath()
 
 if (process.platform === 'linux' && app.isPackaged) {
   app.on('browser-window-created', (_event, window) => {
-    window.setIcon(join(process.resourcesPath, 'icon.png'))
+    window.setIcon(join(desktopResourceLayout(app.getAppPath()).root, 'icon.png'))
   })
 }
 
@@ -263,7 +263,7 @@ function runtimeResources(): RuntimeResources {
       : join(layout.root, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'))
   const dsh = (development ? process.env.DSH_DESKTOP_DSH_DIR : undefined)
     ?? (development ? join(app.getAppPath(), '.desktop-build', 'development', 'project') : join(layout.root, 'dsh'))
-  const nativeRoot = development ? app.getAppPath() : join(process.resourcesPath, 'app.asar.unpacked')
+  const nativeRoot = development ? app.getAppPath() : join(layout.root, 'app.asar.unpacked')
   const frameReceiverPath = join(nativeRoot, 'lib', 'native', `${process.platform}-${process.arch}`, 'frame-forwarding.node')
   return { node, nodeBin, pnpm, dsh, primaryRuntime, root: layout.root, frameReceiverPath }
 }
@@ -569,7 +569,7 @@ async function main(): Promise<void> {
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
-    resources: process.resourcesPath,
+    resources: resources.root,
     isPackaged: app.isPackaged,
     isInstalledLocation: () => process.platform !== 'darwin' || app.isInApplicationsFolder(),
     isInstalling: () => updateState.phase === 'installing',
@@ -1923,7 +1923,7 @@ async function main(): Promise<void> {
   }
   if (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE) {
     appImageWork = appImageWork.then(async () => {
-      if (process.env.APPIMAGE) await installLinuxAppImageEntry(appImageDataHome(), process.env.APPIMAGE, process.resourcesPath)
+      if (process.env.APPIMAGE) await installLinuxAppImageEntry(appImageDataHome(), process.env.APPIMAGE, resources.root)
     }).catch((error: unknown) => {
       console.warn('Could not register the Linux AppImage desktop entry. Check desktop-file-utils (update-desktop-database) and XDG data directory permissions.', error)
     })

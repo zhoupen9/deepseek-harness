@@ -3652,7 +3652,7 @@ describe('desktop main startup', () => {
       runtime: join(dirname(harness.app.getAppPath()), 'dsh'),
       options: {
         primaryRuntime: join(dirname(harness.app.getAppPath()), 'runtime', 'primary-runtime'),
-        frameReceiverPath: join('electron-dist-resources', 'app.asar.unpacked', 'lib', 'native', 'win32-x64', 'frame-forwarding.node'),
+        frameReceiverPath: join(dirname(harness.app.getAppPath()), 'app.asar.unpacked', 'lib', 'native', 'win32-x64', 'frame-forwarding.node'),
       },
       profile: 'desktop-test-profile',
     })
