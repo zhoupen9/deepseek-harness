@@ -3,6 +3,7 @@
 import { resolveMacOSSignatureCacheDirectory } from './macos-signature-cache-directory.mjs'
 import { packagingStep } from './packaging-step.mjs'
 import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -37,6 +38,7 @@ import { desktopRuntimeFileExclusion } from './runtime-file-policy.ts'
 import { verifyAppCastHelper } from './verify-app-cast-helper.ts'
 import { buildCuaAnimator } from './build-cua-animator.ts'
 import { verifyWindowsCuaHelper } from './verify-windows-cua-helper.ts'
+import { readCuaApplication } from '../../../scripts/cua-helper/payload.ts'
 import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
@@ -50,7 +52,10 @@ const PNPM_BUILD_STATE = BUILD_PATHS.dshPnpm
 /** pnpm's XDG cache home; `DSH_DESKTOP_NPM_CACHE_HOME` reuses warm registry metadata. */
 const CACHE_HOME = process.env.DSH_DESKTOP_NPM_CACHE_HOME?.trim() || join(PNPM_BUILD_STATE, 'cache')
 const PACKAGE_SET_ROOT = BUILD_PATHS.packageSet
-const NODE = preparedElectronExecutable(BUILD_PATHS.electron, desktopTargetPlatform(resolveDesktopBuildTarget()).platform)
+const TARGET = desktopTargetPlatform(resolveDesktopBuildTarget())
+const NODE = preparedElectronExecutable(BUILD_PATHS.electron, TARGET.platform)
+// A Windows host may not run the target CPU, so pnpm runs under the workspace Electron of the same release.
+const BUILD_NODE = TARGET.platform === 'win32' ? createRequire(import.meta.url)('electron') as string : NODE
 const PNPM = join(RUNTIME_ROOT, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')
 
 function manifestVersion(path: string, subject: string): string {
@@ -95,7 +100,7 @@ function runPnpm(args: readonly string[]): Promise<void> {
     const userConfig = join(config, 'npmrc')
     mkdirSync(config, { recursive: true })
     writeFileSync(userConfig, '')
-    const child = spawn(NODE, [
+    const child = spawn(BUILD_NODE, [
       '--expose-internals',
       PNPM,
       `--config.registry=${registry}`,
@@ -106,6 +111,8 @@ function runPnpm(args: readonly string[]): Promise<void> {
       `--config.userconfig=${userConfig}`,
       ...npmCacheArguments(),
       command,
+      `--os=${TARGET.platform}`,
+      `--cpu=${TARGET.arch}`,
       ...commandArgs,
     ], {
       cwd: BUILD_ROOT,
@@ -116,7 +123,8 @@ function runPnpm(args: readonly string[]): Promise<void> {
         NPM_CONFIG_REGISTRY: registry,
         NPM_CONFIG_STORE_DIR: STORE_ROOT,
         NPM_CONFIG_USERCONFIG: userConfig,
-        ...desktopNodeEnvironment(NODE, join(RUNTIME_ROOT, 'bin'), {}),
+        npm_config_arch: TARGET.arch,
+        ...desktopNodeEnvironment(BUILD_NODE, join(RUNTIME_ROOT, 'bin'), {}),
         PATH: `${join(RUNTIME_ROOT, 'bin')}${delimiter}${process.env.PATH ?? ''}`,
         XDG_CACHE_HOME: CACHE_HOME,
         XDG_CONFIG_HOME: config,
@@ -190,7 +198,8 @@ async function main(): Promise<void> {
       await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:cua-animator',
         async () => { buildCuaAnimator(DSH_OUTPUT_ROOT, target) })
     }
-    if (process.platform === 'darwin' && process.env.DSH_DESKTOP_UNSIGNED !== '1') {
+    if (target.platform === 'darwin' && process.env.DSH_DESKTOP_UNSIGNED !== '1') {
+      readCuaApplication(join(DSH_OUTPUT_ROOT, 'node_modules/@deepseek-ai/dsh-cua-macos/native/bin', `darwin-${target.arch}`))
       const cacheDirectory = resolveMacOSSignatureCacheDirectory(process.env, BUILD_PATHS.root)
       await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'sign:dsh-native', () => signMacOSRuntime(DSH_OUTPUT_ROOT, resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, cacheDirectory))
       await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'sign:primary-native', () => signMacOSRuntime(join(RUNTIME_ROOT, 'primary-runtime'), resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, cacheDirectory, 'primary'))

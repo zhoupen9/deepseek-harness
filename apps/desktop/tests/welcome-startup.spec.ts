@@ -31,6 +31,10 @@ const state = vi.hoisted(() => ({
   moveTopWorkspace: vi.fn(),
   openDevTools: vi.fn(),
   closeWelcome: vi.fn(),
+  welcomeClose: vi.fn(),
+  workspaceClose: vi.fn(),
+  welcomeContents: { mainFrame: {}, send: vi.fn() },
+  minimizeWelcome: vi.fn(),
   welcomeLocale: undefined as DesktopLocale | undefined,
   preference: 'zh',
   themePreference: 'system',
@@ -52,11 +56,11 @@ vi.mock('../src/crash-report.ts', async importOriginal => ({
 vi.mock('electron', () => ({
   clipboard: { writeText: state.copy },
   app: {
-    commandLine: { appendSwitch: vi.fn() },
     isPackaged: false,
     name: 'Harness',
     requestSingleInstanceLock: () => true,
     setAsDefaultProtocolClient: vi.fn(),
+    commandLine: { appendSwitch: vi.fn(), getSwitchValue: () => '' },
     whenReady: () => Promise.resolve(),
     getLocale: () => 'en',
     getVersion: () => '1.0.0',
@@ -77,7 +81,10 @@ vi.mock('electron', () => ({
       on: vi.fn(), once: vi.fn(), send: vi.fn(), openDevTools: state.openDevTools }
     static getAllWindows() { return [] }
     once(name: string, callback: () => void) { if (name === 'ready-to-show') this.ready = callback; return this }
-    on() { return this }
+    on(name: string, callback: () => void) {
+      if (name === 'close') state.workspaceClose.mockImplementation(callback)
+      return this
+    }
     isDestroyed() { return false }
     isMinimized() { return false }
     restore = vi.fn()
@@ -110,7 +117,7 @@ vi.mock('electron', () => ({
 vi.mock('../src/tray.ts', () => ({ DesktopTray: class { relabel() {} dispose() {} } }))
 
 vi.mock('../src/paths.ts', () => ({ resolveDesktopPaths: () => ({ profile: '/profile' }) }))
-vi.mock('../src/settings.ts', () => ({ readDesktopSettings: () => ({ updates: { allowTestAuthPopupWindow: false } }) }))
+vi.mock('../src/settings.ts', () => ({ readDesktopSettings: () => ({ linuxTrayEnabled: false, updates: { allowTestAuthPopupWindow: false } }) }))
 vi.mock('../src/login-shell-environment.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/login-shell-environment.ts')>(),
   readDesktopLoginShellEnvironment: async (base: NodeJS.ProcessEnv) => ({ environment: base, failures: [] }),
@@ -169,8 +176,10 @@ vi.mock('../src/welcome-window.ts', () => ({
     state.welcomeLocale = locale
     state.operations = operations
     await state.beforeWelcome()
-    return { once: vi.fn(), close: state.closeWelcome, isDestroyed: () => false,
-      show: vi.fn(), focus: vi.fn(), webContents: { send: vi.fn() } }
+    return { on: (name: string, callback: () => void) => {
+      if (name === 'close') state.welcomeClose.mockImplementation(callback)
+    }, once: vi.fn(), minimize: state.minimizeWelcome, close: state.closeWelcome, isDestroyed: () => false,
+    show: vi.fn(), focus: vi.fn(), webContents: state.welcomeContents }
   },
 }))
 
@@ -182,7 +191,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each([false, true])('starts welcome onboarding without carrying update focus into login or skip (Windows update=%s)', async (updated) => {
+it.each([['darwin', false], ['linux', false], ['win32', true]] as const)('starts welcome onboarding without carrying update focus into login or skip (%s, updated=%s)', async (platform, updated) => {
   vi.resetModules()
   vi.clearAllMocks()
   state.preference = 'zh'
@@ -190,7 +199,7 @@ it.each([false, true])('starts welcome onboarding without carrying update focus 
   state.hasApiKey = false
   state.operations = undefined
   state.accountState.mockResolvedValue({ status: 'signed-out', attempt: null, links: { usageUrl: '', topUpUrl: '' } })
-  if (updated) vi.stubGlobal('process', { ...process, platform: 'win32', argv: ['desktop', '--updated'] })
+  vi.stubGlobal('process', { ...process, platform, argv: updated ? ['desktop', '--updated'] : ['desktop'] })
   vi.useFakeTimers()
   vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
   vi.stubEnv('DSH_DESKTOP_DEV_PROJECT_DIR', '/development-profile')
@@ -265,7 +274,31 @@ it.each([false, true])('starts welcome onboarding without carrying update focus 
   expect(state.copy).toHaveBeenCalledTimes(2)
   state.showWorkspace.mockClear()
   state.focusWorkspace.mockClear()
+  if (platform === 'linux') {
+    const sender = state.welcomeContents
+    const caption = state.listeners.get(DESKTOP_IPC.linuxCaption)!
+    caption({ sender, senderFrame: {} }, 'dismiss')
+    expect(state.minimizeWelcome).not.toHaveBeenCalled()
+    caption({ sender, senderFrame: sender.mainFrame }, 'dismiss')
+    expect(state.minimizeWelcome).toHaveBeenCalledOnce()
+    expect(state.quit).not.toHaveBeenCalled()
+    const preventDefault = vi.fn()
+    state.welcomeClose({ preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(state.quit).toHaveBeenCalledOnce()
+    state.quit.mockClear()
+  }
   await state.operations!.skip()
+  if (platform === 'linux') {
+    const preventDefault = vi.fn()
+    state.welcomeClose({ preventDefault })
+    expect(preventDefault).not.toHaveBeenCalled()
+    expect(state.quit).not.toHaveBeenCalled()
+    state.workspaceClose({ preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(state.quit).toHaveBeenCalledOnce()
+    state.quit.mockClear()
+  }
   expect(state.loadWorkspace).not.toHaveBeenCalled()
   expect(state.showWorkspace).toHaveBeenCalledOnce()
   expect(state.moveTopWorkspace).not.toHaveBeenCalled()

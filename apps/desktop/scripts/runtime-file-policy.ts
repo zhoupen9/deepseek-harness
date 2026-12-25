@@ -24,6 +24,10 @@ export function desktopRuntimeFileExclusion(
   const nameParts = packageParts[0]?.startsWith('@') ? 2 : 1
   const name = packageParts.slice(0, nameParts).join('/')
   const entry = packageParts.slice(nameParts).join('/')
+  if (name === '@deepseek-ai/dsh-cua-macos' && entry.startsWith('native/bin/')) {
+    const platform = packageParts[nameParts + 2]
+    if (platform !== `${target.platform}-${target.arch}`) return 'Computer Use helper for another target'
+  }
   if (name.startsWith('@deepseek-ai/libreoffice-kit-')) {
     if (name !== `@deepseek-ai/libreoffice-kit-${officeEngine}`) return 'LibreOffice other platform'
   }
@@ -43,6 +47,6 @@ export function desktopRuntimeFileExclusion(
     if (platform !== undefined && platform !== `${target.platform}-${target.arch}`) return 'node-pty other platform'
     if (file.endsWith('.pdb')) return 'node-pty debug symbols'
   }
-  if (name === '@koromix/koffi-win32-x64' && entry === 'win32_x64/koffi.lib') return 'Koffi import library'
+  if (file === 'koffi.lib') return 'Koffi import library'
   return undefined
 }

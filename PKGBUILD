@@ -13,9 +13,9 @@
 # dev-only packages from node_modules/.pnpm (the runtime closure is rooted at
 # apps/cli), so the package ships production dependencies only.
 
-pkgbase=deepseek-harness
-pkgname=('deepseek-harness' 'deepseek-harness-desktop')
-pkgver=0.3.0_rc.4
+pkgbase=deepseek-harnezz
+pkgname=('deepseek-harnezz' 'deepseek-harnezz-desktop')
+pkgver=0.4.0_alpha.1
 pkgrel=1
 arch=('x86_64' 'aarch64')
 url="https://github.com/deepseek-ai/deepseek-harness"
@@ -196,7 +196,7 @@ NODE
 }
 
 # Install the built workspace (runtime packages, apps, config, node_modules)
-# to /usr/lib/deepseek-harness, minus clearly dev-only trees. prune-dev-deps.mjs
+# to /usr/lib/deepseek-harnezz, minus clearly dev-only trees. prune-dev-deps.mjs
 # has already deleted non-runtime workspace members and source/tests/build
 # metadata; these excludes cover the top-level dev/deploy trees it leaves alone.
 # Symlinks are preserved as-is; they are all relative, so they stay valid.
@@ -222,18 +222,18 @@ install_tree() {
   find "$1" -type d -name .bin -prune -exec rm -rf {} +
 }
 
-package_deepseek-harness() {
+package_deepseek-harnezz() {
   pkgdesc="DeepSeek Harness CLI: open-source agent harness where everything is a plugin"
   depends=('nodejs>=22.19')
-  install_tree "$pkgdir/usr/lib/deepseek-harness"
+  install_tree "$pkgdir/usr/lib/deepseek-harnezz"
 
   install -d "$pkgdir/usr/bin"
-  ln -s /usr/lib/deepseek-harness/apps/cli/lib/bin.js "$pkgdir/usr/bin/deepseek-harness"
+  ln -s /usr/lib/deepseek-harnezz/apps/cli/lib/bin.js "$pkgdir/usr/bin/deepseek-harnezz"
   install -Dm644 "$srcdir/deepseek-harness/LICENSE" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
 
-package_deepseek-harness-desktop() {
+package_deepseek-harnezz-desktop() {
   pkgdesc="DeepSeek Harness desktop application (distribution Electron with system Python and Node.js)"
   # The payload carries the dsh tree; Electron, Node.js, pnpm and the Python
   # libraries come from the distribution, so the package follows their version
@@ -241,26 +241,28 @@ package_deepseek-harness-desktop() {
   # package.
   depends=('electron' 'nodejs' 'pnpm' 'python' "${_system_python_packages[@]}")
 
-  install -d "$pkgdir/usr/lib/deepseek-harness-desktop/resources"
-  cp -a "$srcdir/desktop-app/." "$pkgdir/usr/lib/deepseek-harness-desktop/resources/"
+  install -d "$pkgdir/usr/lib/deepseek-harnezz-desktop/resources"
+  cp -a "$srcdir/desktop-app/." "$pkgdir/usr/lib/deepseek-harnezz-desktop/resources/"
 
-  install -Dm755 /dev/stdin "$pkgdir/usr/bin/deepseek-harness-desktop" <<'EOF'
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/deepseek-harnezz-desktop" <<'EOF'
 #!/bin/sh
 # A distribution Electron reports an explicit application path as an unpackaged
 # run, and its own resources directory; the flag keeps the payload on its
 # packaged resources and runtime.
 export ELECTRON_FORCE_IS_PACKAGED=true
-exec /usr/bin/electron /usr/lib/deepseek-harness-desktop/resources/app.asar "$@"
+exec /usr/bin/electron /usr/lib/deepseek-harnezz-desktop/resources/app.asar "$@"
 EOF
 
-  install -Dm644 "$srcdir/desktop-app/icon.png"     "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/deepseek-harness.png"
+  install -Dm644 "$srcdir/desktop-app/icon.png"     "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/deepseek-harnezz.png"
 
-  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/deepseek-harness-desktop.desktop" <<'EOF'
+  # StartupWMClass keeps the payload's own identity: apps/desktop/package.json
+  # desktopName is the X11 WM_CLASS and Wayland app_id Electron reports.
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/deepseek-harnezz-desktop.desktop" <<'EOF'
 [Desktop Entry]
 Name=DeepSeek Harness
 Comment=DeepSeek Harness desktop application
-Exec=deepseek-harness-desktop
-Icon=deepseek-harness
+Exec=deepseek-harnezz-desktop
+Icon=deepseek-harnezz
 Terminal=false
 Type=Application
 Categories=Development;Utility;

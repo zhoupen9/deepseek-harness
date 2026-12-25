@@ -16,7 +16,8 @@ import { smokeDesktopRuntime } from './smoke-runtime.ts'
  * @param node Target Electron executable.
  * @param resourcesRuntime External runtime directory beside the archive.
  * @param descriptor Runtime descriptor already verified against the selected target, which may differ from the build host.
- * @returns Resolves after payload checks, Host startup, Office conversion and teardown.
+ * @returns Resolves after payload checks, Host startup, Office conversion and teardown;
+ *   Windows cross-builds defer execution to the target host.
  */
 export async function smokePreparedRuntime(
   root: string, node: string, resourcesRuntime: string, descriptor: DesktopRuntimeDescriptor,
@@ -25,6 +26,10 @@ export async function smokePreparedRuntime(
   const environment = { ...scrubWindowsSigningEnvironment(process.env), NODE_OPTIONS: '',
     NARB_NATIVE_CACHE_DIR: cache, NARB_DISABLE_NATIVE_CACHE: '0' }
   try {
+    if (process.platform === 'win32' && descriptor.platform === 'win32' && descriptor.arch !== process.arch) {
+      console.log('desktop runtime: Windows execution deferred to the ' + descriptor.arch + ' host')
+      return
+    }
     // The Host and its tools run on the payload's own Node, so the payload checks exercise that
     // runtime; Electron's Node only remains for payloads that declare none.
     const hostNode = runtimeNode(join(resourcesRuntime, 'primary-runtime')) ?? node
